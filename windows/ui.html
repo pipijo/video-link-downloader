@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>视频链接下载</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(160deg, #14161c 0%, #1c1f28 55%, #23202a 100%);
+    color: #eceef4; min-height: 100vh; padding: 26px 30px 30px;
+  }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+  .sub { color: #9aa1b5; font-size: 14px; margin: 6px 0 20px; }
+  .card {
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09);
+    border-radius: 16px; padding: 18px; margin-bottom: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  textarea {
+    width: 100%; height: 76px; resize: none; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.28);
+    color: #eceef4; font-size: 15px; line-height: 1.5; padding: 12px 14px;
+    outline: none; font-family: inherit;
+  }
+  textarea:focus { border-color: #e8b34b; }
+  .row { display: flex; gap: 10px; margin-top: 12px; }
+  button {
+    border: 0; border-radius: 12px; padding: 12px 22px; font-size: 15px;
+    font-family: inherit; cursor: pointer; transition: .15s;
+  }
+  .btn-ghost { background: rgba(255,255,255,.08); color: #eceef4; }
+  .btn-ghost:hover { background: rgba(255,255,255,.15); }
+  .btn-main {
+    background: linear-gradient(135deg, #f2c14e, #e08a2e); color: #241a05;
+    font-weight: 700; flex: 1;
+  }
+  .btn-main:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { color: #b9c0d4; font-size: 14px; margin-top: 14px; min-height: 20px; word-break: break-all; }
+  #status.err { color: #ff8f8f; }
+  #status.ok { color: #8fe3a8; }
+  #result { display: none; }
+  .meta { display: flex; gap: 16px; }
+  .meta img.cover {
+    width: 120px; height: 160px; object-fit: cover; border-radius: 12px;
+    background: rgba(0,0,0,.3); flex-shrink: 0;
+  }
+  .title { font-size: 17px; font-weight: 600; line-height: 1.5; word-break: break-all; }
+  .author { color: #9aa1b5; font-size: 14px; margin-top: 8px; }
+  .badge {
+    display: inline-block; background: rgba(232,179,75,.16); color: #f2c14e;
+    border-radius: 999px; padding: 2px 12px; font-size: 13px; margin-bottom: 10px;
+  }
+  video {
+    width: 100%; max-height: 420px; border-radius: 12px; margin-top: 16px;
+    background: #000; display: none;
+  }
+  .grid {
+    display: none; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 10px; margin-top: 16px; max-height: 340px; overflow-y: auto;
+  }
+  .grid img { width: 100%; height: 140px; object-fit: cover; border-radius: 10px; cursor: pointer; }
+  .qtitle { font-size: 15px; font-weight: 600; margin: 18px 0 10px; }
+  .qitem {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    border: 1px solid rgba(255,255,255,.1); border-radius: 12px;
+    margin-bottom: 8px; cursor: pointer; font-size: 15px;
+  }
+  .qitem:hover { border-color: rgba(232,179,75,.55); }
+  .qitem.sel { border-color: #e8b34b; background: rgba(232,179,75,.1); }
+  .qitem .tag { color: #f2c14e; font-size: 13px; }
+  .progress {
+    display: none; height: 10px; border-radius: 999px; margin-top: 14px;
+    background: rgba(255,255,255,.1); overflow: hidden;
+  }
+  .progress > div {
+    height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, #f2c14e, #e08a2e); transition: width .2s;
+  }
+  .foot { color: #767e94; font-size: 13px; line-height: 1.7; margin-top: 4px; }
+</style>
+</head>
+<body>
+  <h1>视频链接下载</h1>
+  <div class="sub">抖音 · 快手 · TikTok · 小红书，粘贴链接选画质下载</div>
+
+  <div class="card">
+    <textarea id="input" placeholder="把分享链接整段粘到这里"></textarea>
+    <div class="row">
+      <button class="btn-ghost" onclick="pasteClip()">粘贴剪贴板</button>
+      <button class="btn-ghost" onclick="clearInput()">清空</button>
+      <button class="btn-main" id="parseBtn" onclick="doParse()">解析</button>
+    </div>
+    <div id="status">把分享链接整段粘到上面，点「解析」</div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="meta">
+      <img class="cover" id="cover" alt="">
+      <div>
+        <span class="badge" id="platform"></span>
+        <div class="title" id="title"></div>
+        <div class="author" id="author"></div>
+      </div>
+    </div>
+    <video id="player" controls playsinline></video>
+    <div class="grid" id="grid"></div>
+    <div class="qtitle" id="qtitle">选择画质</div>
+    <div id="qualities"></div>
+    <div class="row">
+      <button class="btn-main" id="dlBtn" onclick="doDownload()">下载</button>
+      <button class="btn-ghost" id="folderBtn" style="display:none" onclick="openFolder()">打开文件夹</button>
+    </div>
+    <div class="progress" id="progress"><div id="progressBar"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="qtitle" style="margin-top:0">保存地址</div>
+    <div id="saveDir" style="color:#b9c0d4;font-size:14px;word-break:break-all">下载文件夹（默认）</div>
+    <div class="row">
+      <button class="btn-ghost" onclick="pickSaveDir()">修改保存地址</button>
+    </div>
+  </div>
+
+  <div class="foot">支持抖音、快手、TikTok、小红书的公开作品，图文保存全部图片，视频选画质保存。<br>
+  文件保存在「下载」文件夹下按平台分的文件夹里。TikTok 需要能访问 TikTok 的网络。</div>
+
+<script>
+let selected = 0, isImages = false;
+
+function setStatus(text, cls) {
+  const s = document.getElementById('status');
+  s.textContent = text; s.className = cls || '';
+}
+async function pasteClip() {
+  try {
+    const t = await goClipboard();
+    if (t && t.trim()) { document.getElementById('input').value = t.trim(); setStatus('已粘贴，点「解析」'); }
+    else setStatus('剪贴板里没有文字，先去复制分享链接', 'err');
+  } catch (e) { setStatus('读不到剪贴板，手动 Ctrl+V 粘贴吧', 'err'); }
+}
+function clearInput() { document.getElementById('input').value = ''; }
+
+async function doParse() {
+  const input = document.getElementById('input').value.trim();
+  if (!input) { setStatus('先粘贴分享链接', 'err'); return; }
+  setStatus('正在解析，请稍等…');
+  document.getElementById('parseBtn').disabled = true;
+  try {
+    const res = JSON.parse(await goParse(input));
+    if (res.error) { setStatus('解析失败：' + res.error, 'err'); return; }
+    showResult(res);
+  } catch (e) {
+    setStatus('解析失败：' + e, 'err');
+  } finally {
+    document.getElementById('parseBtn').disabled = false;
+  }
+}
+
+function showResult(r) {
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('platform').textContent = r.platformLabel;
+  document.getElementById('title').textContent = r.title || '（无标题）';
+  document.getElementById('author').textContent = r.author ? '@' + r.author : '';
+  const cover = document.getElementById('cover');
+  cover.src = r.cover || '';
+  cover.style.display = r.cover ? 'block' : 'none';
+  document.getElementById('folderBtn').style.display = 'none';
+  document.getElementById('progress').style.display = 'none';
+  document.getElementById('progressBar').style.width = '0';
+
+  const player = document.getElementById('player');
+  const grid = document.getElementById('grid');
+  const qbox = document.getElementById('qualities');
+  qbox.innerHTML = ''; grid.innerHTML = '';
+  isImages = r.isImages; selected = 0;
+
+  if (isImages) {
+    player.pause(); player.removeAttribute('src'); player.style.display = 'none';
+    grid.style.display = 'grid';
+    r.images.forEach(u => {
+      const img = document.createElement('img');
+      img.src = u; img.onclick = () => window.open(u);
+      grid.appendChild(img);
+    });
+    document.getElementById('qtitle').textContent = '图文作品 · 共 ' + r.images.length + ' 张图片';
+    document.getElementById('dlBtn').textContent = '下载全部 ' + r.images.length + ' 张图片';
+    setStatus('解析成功，这是图文作品，点图片可放大，点下面按钮保存全部', 'ok');
+  } else {
+    grid.style.display = 'none';
+    if (r.preview) {
+      player.src = r.preview;
+      player.poster = r.cover || '';
+      player.style.display = 'block';
+    } else {
+      player.style.display = 'none';
+    }
+    document.getElementById('qtitle').textContent = '选择画质';
+    r.qualities.forEach((q, i) => {
+      const div = document.createElement('div');
+      div.className = 'qitem' + (i === 0 ? ' sel' : '');
+      div.innerHTML = '<span>' + q + '</span>' + (i === 0 ? '<span class="tag">最高画质</span>' : '');
+      div.onclick = () => {
+        selected = i;
+        document.querySelectorAll('.qitem').forEach((el, j) =>
+          el.className = 'qitem' + (j === i ? ' sel' : ''));
+      };
+      qbox.appendChild(div);
+    });
+    document.getElementById('dlBtn').textContent = '下载选中画质';
+    setStatus(r.preview ? '解析成功，可以直接播放预览，选好画质点下载'
+      : '解析成功，但' + (r.previewError || '预览不可用') + '，选好画质点下载', r.preview ? 'ok' : 'err');
+  }
+}
+
+async function doDownload() {
+  const btn = document.getElementById('dlBtn');
+  btn.disabled = true;
+  document.getElementById('progress').style.display = 'block';
+  setStatus('开始下载…');
+  try {
+    const res = JSON.parse(await goDownload(selected));
+    if (res.error) setStatus('下载失败：' + res.error, 'err');
+    else {
+      setStatus('下载完成，已保存到：' + res.path, 'ok');
+      document.getElementById('folderBtn').style.display = 'block';
+    }
+  } catch (e) {
+    setStatus('下载失败：' + e, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function onProgress(percent, text) {
+  document.getElementById('progressBar').style.width = percent + '%';
+  if (text) setStatus(text);
+}
+async function openFolder() { await goOpenFolder(); }
+async function refreshSaveDir() {
+  const dir = await goGetSaveDir();
+  document.getElementById('saveDir').textContent =
+    dir ? dir + '（按平台分文件夹）' : '下载文件夹（默认，按平台分文件夹）';
+}
+async function pickSaveDir() {
+  await goPickSaveDir();
+  await refreshSaveDir();
+}
+refreshSaveDir();
+</script>
+</body>
+</html>
